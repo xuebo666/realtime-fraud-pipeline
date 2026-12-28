@@ -1,0 +1,106 @@
+/// One row per real minute of streaming. A gap of more than 60 minutes starts a new run.
+table agg_pipeline_health
+	lineageTag: dbacc16e-2dda-47d5-b258-eda443cdd76f
+
+	/// CDC events ingested into Bronze in the minute.
+	measure 'Events per Minute' = SUM(agg_pipeline_health[cdc_events])
+		formatString: #,0
+		displayFolder: 4 Pipeline
+		lineageTag: ca64abaa-675a-45b1-b471-7934af306d81
+
+	/// 95th percentile latency of transactions inserted in the minute.
+	measure 'Latency p95 per Minute (s)' = MAX(agg_pipeline_health[latency_p95_s])
+		formatString: 0.0
+		displayFolder: 4 Pipeline
+		lineageTag: e367b1e3-83c1-4d0a-b2e6-b967d7264b19
+
+	column minute
+		dataType: dateTime
+		isKey
+		formatString: yyyy-mm-dd hh:nn
+		lineageTag: 543a10db-94ac-408a-80ba-4a77d17cee38
+		summarizeBy: none
+		sourceColumn: minute
+
+	column cdc_events
+		dataType: int64
+		formatString: #,0
+		lineageTag: 67b12dd5-70cf-42c3-a251-95e5f67bbe00
+		summarizeBy: sum
+		sourceColumn: cdc_events
+
+	column insert_events
+		dataType: int64
+		formatString: #,0
+		lineageTag: 2572af6c-e86c-4a93-b9f9-d0289c22a0f9
+		summarizeBy: sum
+		sourceColumn: insert_events
+
+	column update_events
+		dataType: int64
+		formatString: #,0
+		lineageTag: 6ee717e9-9001-4c90-a079-0b7e850ad75f
+		summarizeBy: sum
+		sourceColumn: update_events
+
+	column txns_measured
+		dataType: int64
+		formatString: #,0
+		lineageTag: 4cf3905c-3c4c-41ca-9f77-fdfee169fbf5
+		summarizeBy: sum
+		sourceColumn: txns_measured
+
+	column latency_median_s
+		dataType: double
+		formatString: 0.00
+		lineageTag: 144fba08-0988-4ecf-a81e-98e592b8d518
+		summarizeBy: none
+		sourceColumn: latency_median_s
+
+	column latency_p95_s
+		dataType: double
+		formatString: 0.00
+		lineageTag: d2b41f8a-4ee9-4100-a4bd-fcce9042a8a2
+		summarizeBy: none
+		sourceColumn: latency_p95_s
+
+	column dlq_rows
+		dataType: int64
+		formatString: #,0
+		lineageTag: 83cc9af5-1018-4479-b06c-92b283c3da76
+		summarizeBy: sum
+		sourceColumn: dlq_rows
+
+	column starts_run =
+			VAR this_minute = agg_pipeline_health[minute]
+			VAR previous = MAXX(FILTER(agg_pipeline_health, agg_pipeline_health[minute] < this_minute), agg_pipeline_health[minute])
+			RETURN ISBLANK(previous) || DATEDIFF(previous, this_minute, MINUTE) > 60
+		dataType: boolean
+		isHidden
+		lineageTag: d3b67665-efec-4b99-a59e-3e2795ff8a36
+		summarizeBy: none
+
+	column run =
+			VAR this_minute = agg_pipeline_health[minute]
+			RETURN "Run " & COUNTROWS(FILTER(agg_pipeline_health, agg_pipeline_health[starts_run] && agg_pipeline_health[minute] <= this_minute))
+		dataType: string
+		lineageTag: 998f67c6-c5f3-42fd-8adb-740642078eb3
+		summarizeBy: none
+
+	column minute_of_run =
+			VAR this_minute = agg_pipeline_health[minute]
+			VAR run_start = MAXX(FILTER(agg_pipeline_health, agg_pipeline_health[starts_run] && agg_pipeline_health[minute] <= this_minute), agg_pipeline_health[minute])
+			RETURN DATEDIFF(run_start, this_minute, MINUTE)
+		dataType: int64
+		formatString: 0
+		lineageTag: cc72df4e-e2e0-4991-9f75-8542edabb135
+		summarizeBy: none
+
+	partition agg_pipeline_health = m
+		mode: import
+		source =
+				let
+				    Source = Parquet.Document(File.Contents(GoldFolder & "\agg_pipeline_health.parquet"))
+				in
+				    Source
+

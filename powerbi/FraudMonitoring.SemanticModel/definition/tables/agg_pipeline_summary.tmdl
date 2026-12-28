@@ -1,0 +1,147 @@
+/// One row: headline pipeline numbers.
+table agg_pipeline_summary
+	lineageTag: 9502cf00-498d-49a9-9555-3d032c92bab8
+
+	/// Change events captured from Postgres by Debezium.
+	measure 'CDC Events' = SUM(agg_pipeline_summary[cdc_events])
+		formatString: #,0
+		displayFolder: 4 Pipeline
+		lineageTag: dc78644d-202d-4341-bd79-d6634bcdebee
+
+	/// Client retries merged away in Silver.
+	measure 'Duplicates Removed' = SUM(agg_pipeline_summary[duplicate_inserts_removed])
+		formatString: #,0
+		displayFolder: 4 Pipeline
+		lineageTag: dcc4345b-afe1-49cf-8514-232392c9cfc2
+
+	/// Messages that failed parsing.
+	measure 'Dead-letter Rows' = SUM(agg_pipeline_summary[dlq_rows])
+		formatString: #,0
+		displayFolder: 4 Pipeline
+		lineageTag: 4483308b-0d4e-401c-9046-68874329e54f
+
+	/// Postgres insert to Silver commit, median.
+	measure 'Latency Median (s)' = MAX(agg_pipeline_summary[latency_median_s])
+		formatString: 0.0
+		displayFolder: 4 Pipeline
+		lineageTag: 8b048be3-bb8d-43b5-913f-e226f0ba5724
+
+	/// Postgres insert to Silver commit, 95th percentile.
+	measure 'Latency p95 (s)' = MAX(agg_pipeline_summary[latency_p95_s])
+		formatString: 0.0
+		displayFolder: 4 Pipeline
+		lineageTag: 2d21f70c-7f9a-4cec-9c03-ad8e36adc74e
+
+	column cdc_events
+		dataType: int64
+		formatString: #,0
+		lineageTag: c93c3a42-4866-4917-96a3-e6f642bd80b9
+		summarizeBy: none
+		sourceColumn: cdc_events
+
+	column insert_events
+		dataType: int64
+		formatString: #,0
+		lineageTag: 71afdb6c-ec9f-4e3d-aa95-4559b4dc3866
+		summarizeBy: none
+		sourceColumn: insert_events
+
+	column update_events
+		dataType: int64
+		formatString: #,0
+		lineageTag: d91d9374-b3d5-49a9-a8ce-590936e66e95
+		summarizeBy: none
+		sourceColumn: update_events
+
+	column duplicate_inserts_removed
+		dataType: int64
+		formatString: #,0
+		lineageTag: d471d4d2-74f3-4a58-ae0e-aee1dbc6348a
+		summarizeBy: none
+		sourceColumn: duplicate_inserts_removed
+
+	column silver_txns
+		dataType: int64
+		formatString: #,0
+		lineageTag: dc571c88-4649-4ca1-97ae-96d5518e6026
+		summarizeBy: none
+		sourceColumn: silver_txns
+
+	column txns_updated
+		dataType: int64
+		formatString: #,0
+		lineageTag: 96334588-5cd9-448d-bdf2-0fcde52a84f9
+		summarizeBy: none
+		sourceColumn: txns_updated
+
+	column txns_pending
+		dataType: int64
+		formatString: #,0
+		lineageTag: c35cc12d-7bb8-4305-9f69-dc5b4b30f359
+		summarizeBy: none
+		sourceColumn: txns_pending
+
+	column dlq_rows
+		dataType: int64
+		formatString: #,0
+		lineageTag: cdf0e1ff-670b-4c3f-9d45-32afa64ecc5d
+		summarizeBy: none
+		sourceColumn: dlq_rows
+
+	column mule_alerts
+		dataType: int64
+		formatString: #,0
+		lineageTag: 4d20021f-e2a7-4ed6-ad37-dd06082850ab
+		summarizeBy: none
+		sourceColumn: mule_alerts
+
+	column latency_median_s
+		dataType: double
+		formatString: 0.00
+		lineageTag: 2896eb6b-4d20-466f-8e01-f0ed9081ab48
+		summarizeBy: none
+		sourceColumn: latency_median_s
+
+	column latency_p95_s
+		dataType: double
+		formatString: 0.00
+		lineageTag: f8d8c443-08e6-43fe-aaf5-3247ed235102
+		summarizeBy: none
+		sourceColumn: latency_p95_s
+
+	column first_ingest
+		dataType: dateTime
+		formatString: yyyy-mm-dd hh:nn
+		lineageTag: bb0d9945-3d62-43e5-8266-be45c0bdf16c
+		summarizeBy: none
+		sourceColumn: first_ingest
+
+	column last_ingest
+		dataType: dateTime
+		formatString: yyyy-mm-dd hh:nn
+		lineageTag: 2c540d5c-1f8b-46b0-85a5-a5c60aefdd0e
+		summarizeBy: none
+		sourceColumn: last_ingest
+
+	column last_silver_write
+		dataType: dateTime
+		formatString: yyyy-mm-dd hh:nn
+		lineageTag: 5bafdeeb-b490-4fb5-b673-5e23c560484c
+		summarizeBy: none
+		sourceColumn: last_silver_write
+
+	column gold_built_at
+		dataType: dateTime
+		formatString: yyyy-mm-dd hh:nn
+		lineageTag: 45ce6be2-ef99-44bc-8f67-9e5a10a17e6d
+		summarizeBy: none
+		sourceColumn: gold_built_at
+
+	partition agg_pipeline_summary = m
+		mode: import
+		source =
+				let
+				    Source = Parquet.Document(File.Contents(GoldFolder & "\agg_pipeline_summary.parquet"))
+				in
+				    Source
+

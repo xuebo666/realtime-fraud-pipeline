@@ -1,0 +1,15 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/page/2.0.0/schema.json",
+  "name": "d8c57da89fb7574ab0c8",
+  "displayName": "Rule performance",
+  "displayOption": "FitToPage",
+  "height": 720,
+  "width": 1280,
+  "visualInteractions": [
+    {
+      "source": "b7b976a68fed58bf8535",
+      "target": "4d1ebdce3610599dbacc",
+      "type": "NoFilter"
+    }
+  ]
+}

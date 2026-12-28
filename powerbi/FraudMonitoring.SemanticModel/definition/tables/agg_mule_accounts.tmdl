@@ -1,0 +1,69 @@
+/// Accounts that received >= 4 transfers in a 1-hour window.
+table agg_mule_accounts
+	lineageTag: 30597b14-8f6f-4913-9f52-3b71da04762a
+
+	column name_dest
+		dataType: string
+		isKey
+		lineageTag: ee1a8ed8-1536-4bd7-b8bb-f5bd8d0525c7
+		summarizeBy: none
+		sourceColumn: name_dest
+
+	column alert_windows
+		dataType: int64
+		formatString: #,0
+		lineageTag: 2551b236-4942-4835-8552-b5ca9ce349c8
+		summarizeBy: sum
+		sourceColumn: alert_windows
+
+	column transfers_in_alerts
+		dataType: int64
+		formatString: #,0
+		lineageTag: d6412e96-337e-4b75-8f1b-aea34bc38c97
+		summarizeBy: sum
+		sourceColumn: transfers_in_alerts
+
+	column max_transfers_in_one_hour
+		dataType: int64
+		formatString: #,0
+		lineageTag: f0e13300-9480-4898-82b2-54ace6114dd0
+		summarizeBy: max
+		sourceColumn: max_transfers_in_one_hour
+
+	column amount_in_alerts
+		dataType: decimal
+		formatString: #,0
+		lineageTag: 3e538c92-1601-4bb2-ba4c-73caaecb8eaa
+		summarizeBy: sum
+		sourceColumn: amount_in_alerts
+
+	column fraud_in_alerts
+		dataType: int64
+		formatString: #,0
+		lineageTag: 8cbe6091-d08f-42e0-97e1-c966d418cb7e
+		summarizeBy: sum
+		sourceColumn: fraud_in_alerts
+
+	column first_alert_window
+		dataType: dateTime
+		formatString: yyyy-mm-dd hh:nn
+		lineageTag: cc965835-2cce-46a2-8b1d-d51951c2f449
+		summarizeBy: none
+		sourceColumn: first_alert_window
+
+	column last_alert_window
+		dataType: dateTime
+		formatString: yyyy-mm-dd hh:nn
+		lineageTag: 4a1a3ab5-8ae1-4d87-925f-34a7671b620f
+		summarizeBy: none
+		sourceColumn: last_alert_window
+
+	partition agg_mule_accounts = m
+		mode: import
+		source =
+				let
+				    Source = Parquet.Document(File.Contents(GoldFolder & "\agg_mule_accounts.parquet")),
+				    Result = Table.TransformColumnTypes(Source, {{"transfers_in_alerts", Int64.Type}, {"fraud_in_alerts", Int64.Type}})
+				in
+				    Result
+

@@ -1,0 +1,284 @@
+/// One row per transaction. Near-unique columns no page uses are left out to keep the model small.
+table fct_transactions
+	lineageTag: c0102472-9040-4362-8f37-1469d8c4a353
+
+	/// Number of transactions (one row per txn_ref).
+	measure Transactions = COUNTROWS(fct_transactions)
+		formatString: #,0
+		displayFolder: 1 Volume
+		lineageTag: 02bc7f16-d6d2-4612-a30c-dfb311232c48
+
+	/// Sum of transaction amounts, in PaySim currency units.
+	measure 'Total Amount' = SUM(fct_transactions[amount])
+		formatString: #,0
+		displayFolder: 1 Volume
+		lineageTag: 5b98fcd6-8133-405a-b5cf-de5433db7d2e
+
+	/// Transactions labelled as fraud by the PaySim simulator.
+	measure 'Fraud Transactions' = IF(NOT ISBLANK([Transactions]), COALESCE(CALCULATE([Transactions], KEEPFILTERS(fct_transactions[is_fraud] = TRUE())), 0))
+		formatString: #,0
+		displayFolder: 2 Fraud
+		lineageTag: e2dc791b-5726-415d-af51-dfcc83124e7d
+
+	/// Amount of the fraudulent transactions.
+	measure 'Fraud Amount' = IF(NOT ISBLANK([Transactions]), COALESCE(CALCULATE([Total Amount], KEEPFILTERS(fct_transactions[is_fraud] = TRUE())), 0))
+		formatString: #,0
+		displayFolder: 2 Fraud
+		lineageTag: b21abca1-aa31-48c0-a5bb-cc33abafd1bb
+
+	/// Share of transactions that are fraud. Read it next to the count: quiet days inflate it.
+	measure 'Fraud Rate' = DIVIDE([Fraud Transactions], [Transactions])
+		formatString: 0.00%
+		displayFolder: 2 Fraud
+		lineageTag: b91dc7e6-114a-4a66-8192-27eadecc8a8d
+
+	/// Share of fraud that emptied the sender account. A property of the simulator.
+	measure 'Fraud Draining Account %' = DIVIDE(CALCULATE([Fraud Transactions], KEEPFILTERS(fct_transactions[flag_account_drained] = TRUE())), [Fraud Transactions])
+		formatString: 0.0%
+		displayFolder: 2 Fraud
+		lineageTag: e3a3a1b3-db66-4805-a664-6d65a0b28abc
+
+	/// Share of all fraud that falls in this amount band.
+	measure 'Share of Fraud' = DIVIDE([Fraud Transactions], CALCULATE([Fraud Transactions], REMOVEFILTERS(fct_transactions[amount_band], fct_transactions[amount_band_order])))
+		formatString: 0.0%
+		displayFolder: 2 Fraud
+		lineageTag: 02aef2c4-f2da-4d6d-baef-9fd882cd80a3
+
+	/// Share of all legitimate transactions that falls in this amount band.
+	measure 'Share of Legitimate' =
+			VAR legit = CALCULATE([Transactions], KEEPFILTERS(fct_transactions[is_fraud] = FALSE()))
+			VAR all_legit = CALCULATE([Transactions], KEEPFILTERS(fct_transactions[is_fraud] = FALSE()), REMOVEFILTERS(fct_transactions[amount_band], fct_transactions[amount_band_order]))
+			RETURN DIVIDE(legit, all_legit)
+		formatString: 0.0%
+		displayFolder: 2 Fraud
+		lineageTag: 5a4a179a-8b9c-422d-98db-bdfa82dcfeb1
+
+	/// Transactions flagged by the rule in context (dim_rule); large OR drained when no rule is selected.
+	measure Flagged =
+			VAR flagged_by_rule = SWITCH(
+			    SELECTEDVALUE(dim_rule[rule_key], "any_rule"),
+			    "large_transfer", CALCULATE([Transactions], KEEPFILTERS(fct_transactions[flag_large_transfer] = TRUE())),
+			    "account_drained", CALCULATE([Transactions], KEEPFILTERS(fct_transactions[flag_account_drained] = TRUE())),
+			    "mule_dest", CALCULATE([Transactions], KEEPFILTERS(fct_transactions[flag_mule_dest] = TRUE())),
+			    "balance_mismatch", CALCULATE([Transactions], KEEPFILTERS(fct_transactions[flag_balance_mismatch] = TRUE())),
+			    CALCULATE([Transactions], KEEPFILTERS(fct_transactions[is_flagged] = TRUE()))
+			)
+			RETURN IF(NOT ISBLANK([Transactions]), COALESCE(flagged_by_rule, 0))
+		formatString: #,0
+		displayFolder: 3 Rules
+		lineageTag: 294b2ffd-d8eb-40f8-ae13-b0f211b86d1e
+
+	/// Amount flagged by the rule in context.
+	measure 'Flagged Amount' =
+			VAR flagged_by_rule = SWITCH(
+			    SELECTEDVALUE(dim_rule[rule_key], "any_rule"),
+			    "large_transfer", CALCULATE([Total Amount], KEEPFILTERS(fct_transactions[flag_large_transfer] = TRUE())),
+			    "account_drained", CALCULATE([Total Amount], KEEPFILTERS(fct_transactions[flag_account_drained] = TRUE())),
+			    "mule_dest", CALCULATE([Total Amount], KEEPFILTERS(fct_transactions[flag_mule_dest] = TRUE())),
+			    "balance_mismatch", CALCULATE([Total Amount], KEEPFILTERS(fct_transactions[flag_balance_mismatch] = TRUE())),
+			    CALCULATE([Total Amount], KEEPFILTERS(fct_transactions[is_flagged] = TRUE()))
+			)
+			RETURN IF(NOT ISBLANK([Transactions]), COALESCE(flagged_by_rule, 0))
+		formatString: #,0
+		displayFolder: 3 Rules
+		lineageTag: 42144979-abb1-4d94-9821-4456ac879e5b
+
+	/// True positives: flagged and fraud.
+	measure 'Fraud Caught' = IF(NOT ISBLANK([Transactions]), COALESCE(CALCULATE([Flagged], KEEPFILTERS(fct_transactions[is_fraud] = TRUE())), 0))
+		formatString: #,0
+		displayFolder: 3 Rules
+		lineageTag: 93820ff4-c84e-4eae-a854-fd4822040865
+
+	/// False positives: flagged but legitimate.
+	measure 'False Alarms' = IF(NOT ISBLANK([Transactions]), COALESCE([Flagged] - [Fraud Caught], 0))
+		formatString: #,0
+		displayFolder: 3 Rules
+		lineageTag: 33fa3ed8-95d6-4fa4-bee2-855ace761aae
+
+	/// False negatives: fraud the rule did not flag.
+	measure 'Missed Fraud' = IF(NOT ISBLANK([Transactions]), COALESCE([Fraud Transactions] - [Fraud Caught], 0))
+		formatString: #,0
+		displayFolder: 3 Rules
+		lineageTag: ed7af81c-bae2-419c-95b8-f6cab96d64b9
+
+	/// Of the flagged transactions, the share that is fraud.
+	measure Precision = DIVIDE([Fraud Caught], [Flagged])
+		formatString: 0.0%
+		displayFolder: 3 Rules
+		lineageTag: 60e77a42-3ffb-4282-8d61-abca57836f9a
+
+	/// Of all fraud, the share that was flagged.
+	measure Recall = DIVIDE([Fraud Caught], [Fraud Transactions])
+		formatString: 0.0%
+		displayFolder: 3 Rules
+		lineageTag: 3b90e981-0b39-433e-93eb-568c56fd650d
+
+	/// Amount of the fraud that was flagged.
+	measure 'Fraud Amount Caught' = IF(NOT ISBLANK([Transactions]), COALESCE(CALCULATE([Flagged Amount], KEEPFILTERS(fct_transactions[is_fraud] = TRUE())), 0))
+		formatString: #,0
+		displayFolder: 3 Rules
+		lineageTag: 00e4578f-d2ab-4964-ab52-198bbd654ece
+
+	/// Share of fraud money that was flagged.
+	measure 'Fraud Amount Caught %' = DIVIDE([Fraud Amount Caught], [Fraud Amount])
+		formatString: 0.0%
+		displayFolder: 3 Rules
+		lineageTag: a10961ad-2950-410f-b258-d3cf1fdb5b34
+
+	/// Transactions the rule in context did not flag (with [Flagged], one row of the confusion matrix).
+	measure 'Not Flagged' = IF(NOT ISBLANK([Transactions]), [Transactions] - [Flagged])
+		formatString: #,0
+		displayFolder: 3 Rules
+		lineageTag: 2cd04536-9e82-49ca-a414-67966ab87cf7
+
+	/// [Precision] as text for a card: "n/a" when the selection has no fraud or no alerts to measure.
+	measure 'Precision (card)' = IF(ISBLANK([Precision]), "n/a", FORMAT([Precision], "0.0%"))
+		isHidden
+		displayFolder: 5 Card text
+		lineageTag: cdc0714d-5aab-4d69-91a3-65dd21209c38
+
+	/// [Recall] as text for a card: "n/a" when the selection has no fraud or no alerts to measure.
+	measure 'Recall (card)' = IF(ISBLANK([Recall]), "n/a", FORMAT([Recall], "0.0%"))
+		isHidden
+		displayFolder: 5 Card text
+		lineageTag: 05fdd53f-edaf-4107-8248-61f42bdafc8f
+
+	/// [Fraud Amount Caught %] as text for a card: "n/a" when the selection has no fraud or no alerts to measure.
+	measure 'Money Caught (card)' = IF(ISBLANK([Fraud Amount Caught %]), "n/a", FORMAT([Fraud Amount Caught %], "0.0%"))
+		isHidden
+		displayFolder: 5 Card text
+		lineageTag: cdd44359-b5c9-4731-908c-c6480bded4f3
+
+	/// [Fraud Draining Account %] as text for a card: "n/a" when the selection has no fraud or no alerts to measure.
+	measure 'Fraud Draining (card)' = IF(ISBLANK([Fraud Draining Account %]), "n/a", FORMAT([Fraud Draining Account %], "0.0%"))
+		isHidden
+		displayFolder: 5 Card text
+		lineageTag: e8beab61-77a4-493e-b881-25b6454cd309
+
+	column date_key
+		dataType: dateTime
+		isHidden
+		formatString: yyyy-mm-dd
+		lineageTag: e3f6d328-ee67-4883-a353-1783e3831f66
+		summarizeBy: none
+		sourceColumn: date_key
+
+	column event_hour
+		dataType: int64
+		formatString: 0
+		lineageTag: a0bffd49-c39d-4820-a67a-7f6480effb13
+		summarizeBy: none
+		sourceColumn: event_hour
+
+	column type
+		dataType: string
+		isHidden
+		lineageTag: bc1d50e5-54d8-43a2-b280-734fb0cf0812
+		summarizeBy: none
+		sourceColumn: type
+
+	column amount
+		dataType: decimal
+		formatString: #,0
+		lineageTag: 90c7f00c-bdc4-4e17-a3d1-df237459520f
+		summarizeBy: sum
+		sourceColumn: amount
+
+	column status
+		dataType: string
+		lineageTag: 759d89b3-242b-4cec-a1e7-0016f26d505a
+		summarizeBy: none
+		sourceColumn: status
+
+	column is_fraud
+		dataType: boolean
+		lineageTag: 61a7801a-8449-4957-8a34-7c273b61b237
+		summarizeBy: none
+		sourceColumn: is_fraud
+
+	column paysim_flagged
+		dataType: boolean
+		lineageTag: 7614d046-2300-45ed-bbdc-bea7309677fb
+		summarizeBy: none
+		sourceColumn: paysim_flagged
+
+	column flag_large_transfer
+		dataType: boolean
+		lineageTag: 1ce2fe7d-4714-4796-a805-557f6d6059f9
+		summarizeBy: none
+		sourceColumn: flag_large_transfer
+
+	column flag_account_drained
+		dataType: boolean
+		lineageTag: 91baa04b-4601-4dab-987f-d0bbd8bdd19a
+		summarizeBy: none
+		sourceColumn: flag_account_drained
+
+	column flag_balance_mismatch
+		dataType: boolean
+		lineageTag: 08bf8f15-34b8-4d03-970c-9d878dd07725
+		summarizeBy: none
+		sourceColumn: flag_balance_mismatch
+
+	column flag_mule_dest
+		dataType: boolean
+		lineageTag: cd638c2f-b40e-4c81-bdb0-2a904d9b3b8f
+		summarizeBy: none
+		sourceColumn: flag_mule_dest
+
+	column is_flagged
+		dataType: boolean
+		lineageTag: 59c92207-09c6-4dc4-8f85-0334efde843d
+		summarizeBy: none
+		sourceColumn: is_flagged
+
+	column was_updated
+		dataType: boolean
+		lineageTag: eee9bfe1-ace9-4af3-862f-0c31b4751128
+		summarizeBy: none
+		sourceColumn: was_updated
+
+	column amount_band =
+			SWITCH(
+			    TRUE(),
+			    fct_transactions[amount] < 1000, "< 1K",
+			    fct_transactions[amount] < 10000, "1K-10K",
+			    fct_transactions[amount] < 100000, "10K-100K",
+			    fct_transactions[amount] < 1000000, "100K-1M",
+			    fct_transactions[amount] < 10000000, "1M-10M",
+			    "10M+"
+			)
+		dataType: string
+		lineageTag: 11d16649-d359-406f-bf3d-c5a2b6cd76c8
+		summarizeBy: none
+		sortByColumn: amount_band_order
+
+	column amount_band_order =
+			SWITCH(
+			    TRUE(),
+			    fct_transactions[amount] < 1000, 1,
+			    fct_transactions[amount] < 10000, 2,
+			    fct_transactions[amount] < 100000, 3,
+			    fct_transactions[amount] < 1000000, 4,
+			    fct_transactions[amount] < 10000000, 5,
+			    6
+			)
+		dataType: int64
+		isHidden
+		lineageTag: d6264874-bfce-46b5-bf93-0e4870a8f2a9
+		summarizeBy: none
+
+	column actual = IF(fct_transactions[is_fraud], "Fraud", "Legitimate")
+		dataType: string
+		lineageTag: c9a512b2-3a38-4ca2-ac24-332fd1fc7f95
+		summarizeBy: none
+
+	partition fct_transactions = m
+		mode: import
+		source =
+				let
+				    Source = Parquet.Document(File.Contents(GoldFolder & "\fct_transactions.parquet")),
+				    Result = Table.RemoveColumns(Source, {"txn_ref", "event_time", "name_orig", "name_dest", "created_at", "silver_written_at", "silver_committed_at", "insert_latency_s", "sim_day"})
+				in
+				    Result
+

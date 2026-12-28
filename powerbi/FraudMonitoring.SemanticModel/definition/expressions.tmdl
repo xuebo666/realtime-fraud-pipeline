@@ -1,0 +1,6 @@
+/// Folder with the Gold Parquet files. Change this one value if the repo moves.
+expression GoldFolder = "C:\realtime-fraud-pipeline\data\sample_gold" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	lineageTag: 77903e09-6669-4245-b2f5-04152b5c180d
+
+	annotation PBI_ResultType = Text
+

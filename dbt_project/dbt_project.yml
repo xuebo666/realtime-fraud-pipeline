@@ -1,0 +1,19 @@
+# dbt project: Silver (Delta, written by Spark) -> Gold (Parquet in data/sample_gold, read by Power BI).
+# Run from this folder:  cd dbt_project && dbt build
+name: fraud_gold
+version: "1.0.0"
+profile: fraud_gold
+model-paths: ["models"]
+test-paths: ["tests"]
+
+vars:
+  sim_start_date: "2026-01-01"   # replay.py BASE_TIME: simulated day 1
+  sim_days: 31                   # PaySim covers 743 hourly steps (just under 31 days)
+
+models:
+  fraud_gold:
+    staging:
+      +materialized: view        # thin, typed views over the Delta tables; nothing is copied
+    marts:
+      +materialized: external    # dbt-duckdb writes each model to <external_root>/<model>.parquet
+      +format: parquet

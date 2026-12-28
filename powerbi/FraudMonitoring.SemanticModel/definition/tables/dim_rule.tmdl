@@ -1,0 +1,37 @@
+/// Fraud rules. Not related to the fact: the rule measures read the selected rule_key.
+table dim_rule
+	lineageTag: bb74afff-791d-4ca3-8e2c-6e2975376675
+
+	column rule_key
+		dataType: string
+		isKey
+		lineageTag: 2e1ae022-d43f-4391-b973-3073ad82f7f1
+		summarizeBy: none
+		sourceColumn: rule_key
+
+	column rule_name
+		dataType: string
+		lineageTag: d0ff4974-f921-4ffa-80ab-e7465181d397
+		summarizeBy: none
+		sourceColumn: rule_name
+
+	column rule_kind
+		dataType: string
+		lineageTag: 6546a057-f685-4283-beb5-9ad909134a2b
+		summarizeBy: none
+		sourceColumn: rule_kind
+
+	column description
+		dataType: string
+		lineageTag: b484e91f-e867-46ae-81e6-bb1087809621
+		summarizeBy: none
+		sourceColumn: description
+
+	partition dim_rule = m
+		mode: import
+		source =
+				let
+				    Source = Parquet.Document(File.Contents(GoldFolder & "\dim_rule.parquet"))
+				in
+				    Source
+

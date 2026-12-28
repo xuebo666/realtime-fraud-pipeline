@@ -1,0 +1,8 @@
+relationship bc9165c8-c930-580a-9243-42f6ef198ab9
+	fromColumn: fct_transactions.date_key
+	toColumn: dim_date.date_key
+
+relationship 0b326232-da76-5ee9-bbf6-29383081090a
+	fromColumn: fct_transactions.type
+	toColumn: dim_txn_type.type
+

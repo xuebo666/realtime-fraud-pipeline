@@ -1,0 +1,7 @@
+# Astro CLI merges this into its generated docker-compose. Mount the whole repo so tasks can read
+# data/delta, run dbt_project and write data/sample_gold + data/reports on the host.
+# Airflow 3 + LocalExecutor: tasks run in the scheduler container.
+services:
+  scheduler:
+    volumes:
+      - ../:/usr/local/airflow/project:rw

@@ -1,0 +1,5 @@
+# Installed into a separate virtualenv in the image (see Dockerfile), not into Airflow's own environment:
+# dbt pins many packages that could conflict with Airflow's.
+dbt-duckdb==1.12.0
+duckdb==2.0.1
+deltalake==1.7.0

@@ -1,0 +1,56 @@
+version: 2
+
+models:
+  - name: stg_transactions
+    description: Silver, typed for analysis.
+    columns:
+      - name: txn_ref
+        data_tests: [unique, not_null]
+      - name: event_time
+        data_tests: [not_null]
+      - name: amount
+        data_tests: [not_null]
+  - name: stg_cdc_events
+    description: Bronze, one row per Kafka message.
+    columns:
+      - name: kafka_offset
+        data_tests: [not_null]
+  - name: stg_silver_commits
+    description: Silver commits from the Delta log (commit time, operation).
+    columns:
+      - name: committed_at
+        data_tests: [not_null]
+  - name: stg_dlq
+  - name: stg_mule_alerts
+
+unit_tests:
+  - name: latency_ignores_unrelated_merge
+    description: A row whose own commit has expired from the Delta log falls back to silver_written_at.
+    model: stg_transactions
+    given:
+      - input: source('lake', 'silver')
+        format: sql
+        rows: |
+          select
+              txn_ref, 1 as txn_id, 1 as step, timestamptz '2026-01-01 00:00:00+00' as event_time,
+              'TRANSFER' as type, 100.00::decimal(18,2) as amount, 'C1' as name_orig, 'C2' as name_dest,
+              100.00::decimal(18,2) as old_balance_orig, 0.00::decimal(18,2) as new_balance_orig,
+              0.00::decimal(18,2) as old_balance_dest, 100.00::decimal(18,2) as new_balance_dest,
+              false as is_fraud, false as is_flagged_fraud, 'COMPLETED' as status, op, 1 as lsn,
+              created_at, created_at + interval 18 second as silver_written_at,
+              false as flag_large_transfer, true as flag_account_drained,
+              false as flag_balance_mismatch, true as is_flagged
+          from (values
+              ('expired', 'c', timestamptz '2026-01-01 10:00:00+00'),
+              ('normal',  'c', timestamptz '2026-01-05 10:00:00+00'),
+              ('updated', 'u', timestamptz '2026-01-05 10:00:00+00')
+          ) as v(txn_ref, op, created_at)
+      - input: ref('stg_silver_commits')
+        format: sql
+        rows: |
+          select timestamp '2026-01-05 10:00:20' as committed_at, 'MERGE' as operation, 2000 as execution_ms
+    expect:
+      rows:
+        - {txn_ref: expired, silver_committed_at: null, insert_latency_s: 18.0}
+        - {txn_ref: normal, silver_committed_at: "2026-01-05 10:00:20", insert_latency_s: 20.0}
+        - {txn_ref: updated, silver_committed_at: "2026-01-05 10:00:20", insert_latency_s: null}

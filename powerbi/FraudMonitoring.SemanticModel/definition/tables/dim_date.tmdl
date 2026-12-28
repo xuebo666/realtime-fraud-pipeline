@@ -1,0 +1,40 @@
+/// One row per simulated day (31 days).
+table dim_date
+	lineageTag: 1144db8d-9c79-4426-9ca8-0f4ed956d12d
+
+	column date_key
+		dataType: dateTime
+		isKey
+		formatString: yyyy-mm-dd
+		lineageTag: 4c268123-a367-4574-ba63-649cd512f57f
+		summarizeBy: none
+		sourceColumn: date_key
+
+	column sim_day
+		dataType: int64
+		formatString: 0
+		lineageTag: 23cab5ab-f83a-4b9c-b30b-e1fc7975bd76
+		summarizeBy: none
+		sourceColumn: sim_day
+
+	column sim_day_label
+		dataType: string
+		lineageTag: e51cae04-e51e-415e-85be-6ee66c7e5d8d
+		summarizeBy: none
+		sourceColumn: sim_day_label
+		sortByColumn: sim_day
+
+	column has_data = NOT ISEMPTY(RELATEDTABLE(fct_transactions))
+		dataType: boolean
+		isHidden
+		lineageTag: 2c13a59b-00df-4c9d-a599-c92916fc7c6f
+		summarizeBy: none
+
+	partition dim_date = m
+		mode: import
+		source =
+				let
+				    Source = Parquet.Document(File.Contents(GoldFolder & "\dim_date.parquet"))
+				in
+				    Source
+

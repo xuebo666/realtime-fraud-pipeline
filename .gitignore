@@ -1,0 +1,31 @@
+# data stays local (raw CSV is ~470 MB; Delta tables and checkpoints are generated)
+data/*
+!data/sample_gold/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+# dbt
+dbt_project/target/
+dbt_project/logs/
+dbt_project/dbt_packages/
+dbt_project/.user.yml
+# Airflow / Astro
+airflow/logs/
+# Power BI: commit .pbip project folders; ignore caches and local settings
+powerbi/**/.pbi/localSettings.json
+powerbi/**/.pbi/cache.abf
+*.pbix
+.DS_Store
+.env
+# Spark local files
+spark-warehouse/
+metastore_db/
+derby.log
+# Astro CLI local state
+airflow/.astro/
+# editors
+.vscode/
+.idea/
+airflow/.env

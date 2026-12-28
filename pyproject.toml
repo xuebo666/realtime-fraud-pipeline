@@ -1,0 +1,8 @@
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff.lint.isort]
+# our own packages: spark_jobs/ and the Airflow include/ folder (on the path inside the Astro image)
+known-first-party = ["spark_jobs", "include"]

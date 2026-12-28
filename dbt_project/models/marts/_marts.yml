@@ -1,0 +1,70 @@
+version: 2
+
+models:
+  - name: dim_date
+    columns:
+      - name: date_key
+        data_tests: [unique, not_null]
+
+  - name: dim_txn_type
+    columns:
+      - name: type
+        data_tests: [unique, not_null]
+
+  - name: dim_rule
+    columns:
+      - name: rule_key
+        data_tests: [unique, not_null]
+
+  - name: fct_transactions
+    description: One row per transaction (txn_ref), latest status, all rule flags.
+    columns:
+      - name: txn_ref
+        data_tests: [unique, not_null]
+      - name: date_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: type
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_txn_type')
+                field: type
+      - name: status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['PENDING', 'COMPLETED', 'REVERSED']
+      - name: amount
+        data_tests: [not_null]
+
+  - name: agg_rule_performance
+    columns:
+      - name: rule_key
+        data_tests:
+          - unique
+          - relationships:
+              arguments:
+                to: ref('dim_rule')
+                field: rule_key
+
+  - name: agg_daily_fraud_summary
+    columns:
+      - name: date_key
+        data_tests: [unique, not_null]
+
+  - name: agg_mule_accounts
+    columns:
+      - name: name_dest
+        data_tests: [unique, not_null]
+
+  - name: agg_pipeline_health
+    columns:
+      - name: minute
+        data_tests: [unique, not_null]
+
+  - name: agg_pipeline_summary

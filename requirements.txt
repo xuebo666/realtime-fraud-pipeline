@@ -1,0 +1,12 @@
+# Replay (PostgreSQL client)
+psycopg2-binary>=2.9
+# Streaming (Spark + Delta). Keep pyspark and delta-spark versions compatible (see Delta Lake release notes).
+pyspark==3.5.3
+delta-spark==3.2.1
+# Gold and maintenance
+dbt-duckdb==1.12.0      # pulls dbt-core 1.12.x
+duckdb==2.0.1           # 2.0 changed the Python API (no rel.fetchone)
+deltalake==1.7.0        # delta-rs: OPTIMIZE/VACUUM without Spark (scripts/maintain_delta.py)
+# Dev
+pytest>=8
+ruff==0.17.8            # pinned: a new release can add rules and fail CI on unchanged code

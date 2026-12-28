@@ -1,0 +1,30 @@
+version: 2
+
+sources:
+  - name: lake
+    description: Delta tables written by the Spark streaming job (spark_jobs/run_stream.py).
+    meta:
+      # dbt-duckdb turns source('lake', 'silver') into delta_scan('<root>/silver').
+      # DELTA_ROOT lets CI point at a small sample instead of the real tables.
+      external_location: "delta_scan('{{ env_var('DELTA_ROOT', '../data/delta') }}/{name}')"
+    tables:
+      - name: silver
+        description: One row per txn_ref, latest CDC version, with rule flags.
+        loaded_at_field: silver_written_at
+        freshness:                       # used by `dbt source freshness` (first task of the Airflow dbt_build DAG)
+          warn_after: {count: 30, period: minute}
+      - name: bronze
+        description: Raw Kafka messages, never parsed. One row per CDC event.
+      - name: dlq
+        description: Messages that failed parsing, with error_reason.
+      - name: alerts_mule
+        description: Closed 1-hour windows where one name_dest received >= 4 transfers.
+
+  - name: lake_log
+    description: >
+      Delta transaction logs, one JSON line per action. Used for commit times: a row becomes visible in Silver
+      when its MERGE commits, which is ~2 s after the MERGE starts (when silver_written_at is stamped).
+    meta:
+      external_location: "read_ndjson_objects('{{ env_var('DELTA_ROOT', '../data/delta') }}/{name}/_delta_log/*.json')"
+    tables:
+      - name: silver
